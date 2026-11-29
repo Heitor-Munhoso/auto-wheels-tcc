@@ -2,15 +2,15 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP32 Bridge</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Auto Wheels</title>
   <meta name="theme-color" content="#0f172a">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <style>
     :root {
-      --bg: #0f172a; --card: #1e293b; --fg: #e2e8f0; --muted: #94a3b8;
-      --accent: #38bdf8; --ok: #22c55e; --tx: #fbbf24;
+      --bg: #0f172a; --card: #1e293b; --fg: #e2e8f0; --muted: #94a3b8; --line: #334155;
+      --accent: #38bdf8; --ok: #22c55e; --tx: #fbbf24; --danger: #ef4444; --rev: #f97316;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
@@ -23,27 +23,55 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
     .stat small { display: block; color: var(--muted); font-size: .75rem; }
     .stat span { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 1rem; }
     button:disabled { opacity: .4; cursor: not-allowed; }
+    button.secondary { background: var(--line); color: var(--fg); }
     body:not(.connected) .needs-conn { opacity: .4; pointer-events: none; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    [hidden] { display: none !important; }
+
+    /* Abas */
+    nav { display: flex; gap: 4px; background: var(--card); border-radius: 10px; padding: 4px; }
+    nav a { flex: 1; text-align: center; padding: 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; }
+    nav a.active { background: var(--bg); color: var(--fg); }
+
+    /* Controle */
+    .gauge-head { display: flex; justify-content: space-between; align-items: baseline; }
+    #motor-speed { font-size: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #motor-dir { color: var(--muted); }
+    .gauge { position: relative; height: 18px; background: var(--bg); border-radius: 9px; margin-top: 10px; overflow: hidden; }
+    .gauge::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--line); }
+    #gauge-bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--ok); transition: left .1s, width .1s; }
+    #gauge-bar.reverse { background: var(--rev); }
+    #gauge-target { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1px; background: var(--fg); opacity: .7; }
+    .gauge-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; margin-top: 4px; }
+    #motor-alert { background: #451a03; color: var(--tx); border-radius: 8px; padding: 10px; font-size: .9rem; }
+    .speed-row { display: flex; align-items: center; gap: 12px; }
+    .speed-row input { flex: 1; accent-color: var(--accent); height: 32px; }
+    #speed-value { min-width: 3.5ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .pad { display: grid; gap: 12px; }
+    .hold { padding: 28px 16px; font-size: 1.3rem; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; }
+    .hold[data-dir="-1"] { background: var(--rev); }
+    .hold.active { filter: brightness(1.3); transform: scale(.98); }
+    #btn-stop { background: var(--danger); color: #fff; padding: 20px; font-size: 1.2rem; }
+    .hint { color: var(--muted); font-size: .85rem; margin: 0; }
+
+    /* Diagnóstico */
     label.switch { display: flex; gap: 8px; align-items: center; font-weight: 600; }
     input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
     form { display: flex; gap: 8px; }
-    input[type=text] { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid #334155; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; }
+    input[type=text] { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; }
     #log { height: 260px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: .8rem; background: var(--bg); border-radius: 8px; padding: 8px; }
+    .line { white-space: pre-wrap; word-break: break-all; }
     .line.tx { color: var(--tx); }
     .line.noise { color: var(--muted); opacity: .6; }
-    button.secondary { background: #334155; color: var(--fg); }
-    [hidden] { display: none !important; }
-    .line { white-space: pre-wrap; word-break: break-all; }
   </style>
 </head>
 <body>
 <main>
   <header>
     <div>
-      <h1>ESP32 Bridge</h1>
+      <h1>Auto Wheels</h1>
       <div id="state">Desconectado</div>
     </div>
     <div class="row">
@@ -53,27 +81,64 @@
     </div>
   </header>
 
-  <section class="card grid needs-conn">
-    <div class="stat"><small>Chip</small><span id="chip">—</span></div>
-    <div class="stat"><small>Firmware</small><span id="fw">—</span></div>
-    <div class="stat"><small>MAC</small><span id="mac">—</span></div>
-    <div class="stat"><small>Uptime</small><span id="uptime">—</span></div>
-    <div class="stat"><small>Heap livre</small><span id="heap">—</span></div>
-  </section>
+  <nav>
+    <a href="#/controle" data-route="controle">Controle</a>
+    <a href="#/diagnostico" data-route="diagnostico">Diagnóstico</a>
+  </nav>
 
-  <section class="card row needs-conn">
-    <label class="switch"><input type="checkbox" id="led"> LED (GPIO2)</label>
-    <button id="btn-ping">Ping</button>
-    <button id="btn-info">Info</button>
-  </section>
+  <!-- Rota: controle do motor -->
+  <div id="page-controle" class="page" style="display:grid;gap:12px">
+    <section class="card needs-conn">
+      <div class="gauge-head">
+        <span id="motor-speed">0%</span>
+        <span id="motor-dir">Parado</span>
+      </div>
+      <div class="gauge"><div id="gauge-bar"></div><div id="gauge-target"></div></div>
+      <div class="gauge-scale"><span>Ré 100%</span><span>0</span><span>Frente 100%</span></div>
+    </section>
 
-  <section class="card needs-conn" style="display:grid;gap:8px">
-    <form id="cmd-form">
-      <input type="text" id="cmd" placeholder="comando (ex: help, status, telemetry off)" autocomplete="off">
-      <button type="submit">Enviar</button>
-    </form>
-    <div id="log"></div>
-  </section>
+    <div id="motor-alert" hidden></div>
+
+    <section class="card needs-conn" style="display:grid;gap:8px">
+      <label for="speed" class="hint">Velocidade máxima</label>
+      <div class="speed-row">
+        <input type="range" id="speed" min="10" max="100" step="5" value="40">
+        <span id="speed-value">40%</span>
+      </div>
+    </section>
+
+    <section class="pad needs-conn">
+      <button class="hold" data-dir="1">▲ Frente</button>
+      <button class="hold" data-dir="-1">▼ Ré</button>
+      <button id="btn-stop">PARAR</button>
+      <p class="hint">Mantenha pressionado para girar. Ao soltar, o motor para.</p>
+    </section>
+  </div>
+
+  <!-- Rota: diagnóstico da conexão -->
+  <div id="page-diagnostico" class="page" style="display:grid;gap:12px" hidden>
+    <section class="card grid needs-conn">
+      <div class="stat"><small>Chip</small><span id="chip">—</span></div>
+      <div class="stat"><small>Firmware</small><span id="fw">—</span></div>
+      <div class="stat"><small>MAC</small><span id="mac">—</span></div>
+      <div class="stat"><small>Uptime</small><span id="uptime">—</span></div>
+      <div class="stat"><small>Heap livre</small><span id="heap">—</span></div>
+    </section>
+
+    <section class="card row needs-conn">
+      <label class="switch"><input type="checkbox" id="led"> LED (GPIO2)</label>
+      <button id="btn-ping">Ping</button>
+      <button id="btn-info">Info</button>
+    </section>
+
+    <section class="card needs-conn" style="display:grid;gap:8px">
+      <form id="cmd-form">
+        <input type="text" id="cmd" placeholder="comando (ex: help, status, motor 30)" autocomplete="off">
+        <button type="submit">Enviar</button>
+      </form>
+      <div id="log"></div>
+    </section>
+  </div>
 </main>
 <script type="module" src="app.js"></script>
 </body>

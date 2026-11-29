@@ -1,6 +1,6 @@
 {
-  "name": "ESP32 Bridge",
-  "short_name": "ESP32",
+  "name": "Auto Wheels",
+  "short_name": "Auto Wheels",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#0f172a",

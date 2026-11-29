@@ -1,5 +1,5 @@
-const CACHE = 'esp32-bridge-v2';
-const ASSETS = ['./', 'index.html', 'app.js', 'transports.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'auto-wheels-v3';
+const ASSETS = ['./', 'index.html', 'app.js', 'transports.js', 'control.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));

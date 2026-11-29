@@ -1,4 +1,4 @@
-// ESP32 Bridge - Fase 2 (USB/Serial + Bluetooth LE)
+// Auto Wheels - ESP32 (USB/Serial + Bluetooth LE)
 //
 // Protocolo (igual para todos os transportes: USB, BLE, Wi-Fi):
 //   App -> ESP32 : comandos de texto, um por linha (\n)
@@ -15,17 +15,27 @@
 //   status                -> {"type":"status", uptime, heap, led, ble}
 //   led on|off|toggle     -> {"type":"led","on":bool}
 //   telemetry on|off      -> liga/desliga envio de status a cada 2s
+//   motor <-100..100>     -> velocidade alvo em % (negativo = ré). Precisa ser
+//                            reenviado a cada <500ms, senão o motor para
+//   stop                  -> para o motor
 //   help                  -> lista de comandos
+//
+// Eventos do motor: {"type":"motor","target":t,"speed":s,"reason"?}
+//   enviados a 10 Hz enquanto o motor se move, e uma vez quando ele para
 
 #include <Arduino.h>
 #include <BLE.h>
 #include <esp_mac.h>
+#include "motor.h"
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.3.0"
 #define BLE_NAME "ESP32-Bridge"
 #define LED_PIN 2  // LED azul onboard da maioria dos DevKit ESP32
 
 static BLEStream bleSerial;
+static Motor motor;
+static unsigned long lastMotorEvt = 0;
+static bool motorWasMoving = false;
 static bool bleReady = false;
 static bool ledOn = false;
 static bool telemetry = true;
@@ -62,7 +72,15 @@ String statusJson() {
   return String("{\"type\":\"status\",\"uptime\":") + millis() / 1000 +
          ",\"heap\":" + ESP.getFreeHeap() +
          ",\"led\":" + (ledOn ? "true" : "false") +
+         ",\"motor\":" + motor.getSpeed() +
          ",\"ble\":" + (bleReady && bleSerial.isConnected() ? "true" : "false") + "}";
+}
+
+void sendMotor(const char *reason = nullptr) {
+  String j = String("{\"type\":\"motor\",\"target\":") + motor.getTarget() + ",\"speed\":" + motor.getSpeed();
+  if (reason) j += String(",\"reason\":\"") + reason + "\"";
+  send(j + "}");
+  lastMotorEvt = millis();
 }
 
 void setLed(bool on) {
@@ -106,21 +124,31 @@ void handleCommand(String line) {
   } else if (cmd == "telemetry") {
     telemetry = (arg != "off");
     send(String("{\"type\":\"telemetry\",\"on\":") + (telemetry ? "true" : "false") + "}");
+  } else if (cmd == "motor") {
+    if (arg.isEmpty()) sendMotor();
+    else motor.setTarget(arg.toInt());
+  } else if (cmd == "stop") {
+    motor.stop();
+    sendMotor("stop");
   } else if (cmd == "help") {
-    send("{\"type\":\"help\",\"commands\":[\"ping\",\"info\",\"status\",\"led on|off|toggle\",\"telemetry on|off\"]}");
+    send("{\"type\":\"help\",\"commands\":[\"ping\",\"info\",\"status\",\"led on|off|toggle\",\"telemetry on|off\",\"motor <-100..100>\",\"stop\"]}");
   } else {
     send(String("{\"type\":\"error\",\"msg\":\"comando desconhecido: ") + cmd + "\"}");
   }
 }
 
 void setup() {
+  motor.begin();  // primeiro: garante motor desligado no boot
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
   delay(200);
 
   bleSerial.onConnect([](const BLEConnInfo &) { send("{\"type\":\"ble\",\"connected\":true}"); });
-  bleSerial.onDisconnect([](const BLEConnInfo &, uint8_t) { send("{\"type\":\"ble\",\"connected\":false}"); });
+  bleSerial.onDisconnect([](const BLEConnInfo &, uint8_t) {
+    motor.stop();  // segurança: perdeu o controle remoto, para
+    send("{\"type\":\"ble\",\"connected\":false}");
+  });
   BTStatus st = bleSerial.begin(BLE_NAME);
   bleReady = (bool)st;
   if (!bleReady) {
@@ -133,6 +161,11 @@ void setup() {
 void loop() {
   serialRx.feed(Serial, handleCommand);
   if (bleReady) bleRx.feed(bleSerial, handleCommand);
+
+  if (motor.update()) sendMotor("watchdog");
+  bool moving = motor.isMoving();
+  if ((moving && millis() - lastMotorEvt >= 100) || (motorWasMoving && !moving)) sendMotor();
+  motorWasMoving = moving;
 
   if (telemetry && millis() - lastTelemetry >= 2000) {
     lastTelemetry = millis();

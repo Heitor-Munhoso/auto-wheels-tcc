@@ -1,4 +1,5 @@
 import { SerialTransport, BleTransport } from './transports.js';
+import { initControl, releaseControl, onMotor } from './control.js';
 
 const $ = (s) => document.querySelector(s);
 let transport = null;
@@ -26,6 +27,7 @@ function log(dir, text, kind = dir) {
 }
 
 function setConnected(on) {
+  if (!on) releaseControl();
   document.body.classList.toggle('connected', on);
   $('#state').textContent = on ? `Conectado · ${transport.name}` : 'Desconectado';
   $('#btn-usb').hidden = on || !SerialTransport.supported();
@@ -40,13 +42,18 @@ function handleMessage(line) {
   let msg;
   try { msg = JSON.parse(line); } catch { log('rx', line, 'noise'); return; }
 
-  if (msg.type !== 'status') log('rx', line);
+  // status e motor chegam várias vezes por segundo: vão para a tela, não para o log
+  if (msg.type !== 'status' && (msg.type !== 'motor' || msg.reason)) log('rx', line);
 
   switch (msg.type) {
     case 'status':
       $('#uptime').textContent = `${msg.uptime}s`;
       $('#heap').textContent = `${(msg.heap / 1024).toFixed(1)} KB`;
       $('#led').checked = msg.led;
+      if (msg.motor !== undefined) onMotor({ speed: msg.motor, target: msg.motor });
+      break;
+    case 'motor':
+      onMotor(msg);
       break;
     case 'led':
       $('#led').checked = msg.on;
@@ -109,6 +116,18 @@ $('#cmd-form').addEventListener('submit', (e) => {
   $('#cmd').value = '';
 });
 
+// Rotas por hash (#/controle, #/diagnostico): funciona em hospedagem estática
+function route() {
+  const name = location.hash.replace('#/', '') || 'controle';
+  const page = document.getElementById(`page-${name}`) ? name : 'controle';
+  releaseControl();
+  document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== `page-${page}`; });
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === page));
+}
+window.addEventListener('hashchange', route);
+route();
+
+initControl(send);
 setConnected(false);
 if (!SerialTransport.supported() && !BleTransport.supported()) {
   $('#state').textContent = 'Este navegador não suporta USB nem Bluetooth. Use o Chrome.';

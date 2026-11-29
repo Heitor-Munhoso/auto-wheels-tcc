@@ -1,9 +1,9 @@
-# Auto Wheels TCC — ESP32 Bridge
+# Auto Wheels TCC
 
-PWA para conectar e controlar um ESP32 via **USB (Web Serial)** e **Bluetooth LE (Web Bluetooth)**. Suporte a Wi-Fi está planejado.
+Cadeira de rodas controlada remotamente. PWA que controla um ESP32 via **USB (Web Serial)** e **Bluetooth LE (Web Bluetooth)**. Suporte a Wi-Fi está planejado.
 
 ```
-firmware/esp32_bridge/   Firmware Arduino do ESP32
+firmware/esp32_bridge/   Firmware Arduino do ESP32 (motor.h = driver do motor)
 pwa/                     App web instalável (hospedado na Vercel)
 vercel.json              Publica a pasta pwa/ como site estático
 ```
@@ -22,7 +22,29 @@ O mesmo em todos os transportes:
 | `status` | uptime, heap livre, LED, BLE conectado (também enviado sozinho a cada 2 s) |
 | `led on\|off\|toggle` | `{"type":"led","on":true}` |
 | `telemetry on\|off` | liga/desliga o status automático |
+| `motor <-100..100>` | velocidade alvo em % (negativo = ré); reenviar a cada <500 ms |
+| `stop` | para o motor |
 | `help` | lista de comandos |
+
+Eventos do motor: `{"type":"motor","target":40,"speed":23}` a 10 Hz enquanto se move.
+
+### Segurança do motor
+
+- **Watchdog:** sem comando `motor` por 500 ms, o firmware para o motor (o app reenvia a cada 150 ms enquanto o botão está pressionado).
+- **Bluetooth caiu:** para imediatamente.
+- **Rampa:** acelera a 100 %/s e freia a 250 %/s, sem trancos.
+- **App:** botões de "homem-morto" (soltou, parou); trocar de aba ou de app manda `stop`.
+
+### Ligação do motor (`firmware/esp32_bridge/motor.h`)
+
+| ESP32 | L298N / TB6612 (`DRIVER_DIR_PWM`) | BTS7960 (`DRIVER_DUAL_PWM`) |
+|---|---|---|
+| GPIO25 | ENA (PWM) | R_EN + L_EN |
+| GPIO26 | IN1 | RPWM |
+| GPIO27 | IN2 | LPWM |
+| GND | GND | GND |
+
+O GND do ESP32 precisa estar ligado ao GND do driver/bateria.
 
 Bluetooth: **Nordic UART Service**, nome do dispositivo `ESP32-Bridge`.
 
@@ -50,7 +72,7 @@ A partição `min_spiffs` é necessária: com BLE o firmware não cabe na parti�
 python -m http.server 8080 --directory pwa
 ```
 
-Abra `http://localhost:8080` no **Chrome ou Edge**. Web Serial e Web Bluetooth só funcionam em `localhost` ou HTTPS.
+Abra `http://localhost:8080` (rotas: `#/controle` e `#/diagnostico`) no **Chrome ou Edge**. Web Serial e Web Bluetooth só funcionam em `localhost` ou HTTPS.
 
 | Navegador | USB | Bluetooth |
 |---|---|---|
