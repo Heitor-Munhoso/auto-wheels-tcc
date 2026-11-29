@@ -1,4 +1,4 @@
-const CACHE = 'auto-wheels-v5';
+const CACHE = 'auto-wheels-v6';
 const ASSETS = ['./', 'index.html', 'app.js', 'transports.js', 'control.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

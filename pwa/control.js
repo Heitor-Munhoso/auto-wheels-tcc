@@ -235,7 +235,10 @@ function setWheel(side, speed, target) {
   bar.style.bottom = speed >= 0 ? '50%' : `${50 + speed / 2}%`;
   bar.style.height = `${Math.abs(speed) / 2}%`;
   bar.classList.toggle('reverse', speed < 0);
-  $(`#wheel-${side} .wheel-target`).style.bottom = `${50 + target / 2}%`;
+  // Traço do alvo só aparece quando a roda deve se mover
+  const mark = $(`#wheel-${side} .wheel-target`);
+  mark.hidden = target === 0;
+  mark.style.bottom = `${50 + target / 2}%`;
   $(`#wheel-${side} .wheel-value`).textContent = `${speed > 0 ? '+' : ''}${speed}%`;
 }
 

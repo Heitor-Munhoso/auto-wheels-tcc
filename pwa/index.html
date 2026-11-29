@@ -38,13 +38,16 @@
     /* Controle */
     .drive-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     #drive-state { font-size: 1.3rem; font-weight: 700; }
-    .remote { --joy: min(calc(100vw - 190px), 280px); display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
-    .wheel { display: grid; justify-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+    .remote { --joy: min(calc(100vw - 230px), 280px); display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+    .wheel { display: grid; justify-items: center; gap: 4px; font-size: .8rem; color: var(--muted); }
     .wheel-track { position: relative; width: 30px; height: var(--joy); background: var(--bg); border-radius: 8px; overflow: hidden; }
     .wheel-track::after { content: ''; position: absolute; left: 0; right: 0; bottom: 50%; height: 2px; background: var(--line); }
     .wheel-bar { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; background: var(--ok); transition: bottom .1s, height .1s; }
     .wheel-bar.reverse { background: var(--rev); }
     .wheel-target { position: absolute; left: 0; right: 0; bottom: 50%; height: 3px; margin-bottom: -1px; background: var(--fg); opacity: .6; }
+    .wheel-dir { font-size: .7rem; font-weight: 600; white-space: nowrap; }
+    .wheel-dir.fwd { color: var(--ok); }
+    .wheel-dir.rev { color: var(--rev); }
     .wheel-value { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: center; }
     #joy { position: relative; width: var(--joy); aspect-ratio: 1; justify-self: center; border-radius: 50%;
       background: radial-gradient(circle, #233147 0%, var(--bg) 70%); border: 2px solid var(--line);
@@ -116,9 +119,11 @@
         </div>
       </div>
       <div class="remote">
-        <div class="wheel" id="wheel-l">
-          <span>Esq.</span>
-          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target"></div></div>
+        <div class="wheel" id="wheel-l" title="Velocidade da roda esquerda">
+          <span>Roda esq.</span>
+          <span class="wheel-dir fwd">▲ Frente</span>
+          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target" hidden></div></div>
+          <span class="wheel-dir rev">▼ Ré</span>
           <span class="wheel-value">0%</span>
         </div>
         <div id="joy" aria-label="Joystick"><div id="joy-thumb"></div></div>
@@ -128,9 +133,11 @@
           <button type="button" data-x="1" data-y="0" style="grid-area: right" aria-label="Girar à direita">⟳</button>
           <button type="button" data-x="0" data-y="-1" style="grid-area: down" aria-label="Ré">▼</button>
         </div>
-        <div class="wheel" id="wheel-r">
-          <span>Dir.</span>
-          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target"></div></div>
+        <div class="wheel" id="wheel-r" title="Velocidade da roda direita">
+          <span>Roda dir.</span>
+          <span class="wheel-dir fwd">▲ Frente</span>
+          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target" hidden></div></div>
+          <span class="wheel-dir rev">▼ Ré</span>
           <span class="wheel-value">0%</span>
         </div>
       </div>
