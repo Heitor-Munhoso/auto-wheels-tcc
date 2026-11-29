@@ -29,6 +29,11 @@ O mesmo em todos os transportes:
 
 Eventos das rodas: `{"type":"motor","l":23,"r":10,"lt":40,"rt":17}` a 10 Hz enquanto se movem (`l`/`r` = velocidade atual com rampa, `lt`/`rt` = alvo).
 
+O app tem dois modos de controle (a escolha fica salva no aparelho):
+
+- **Analógico:** joystick livre, anda e curva ao mesmo tempo.
+- **Setas:** frente, ré ou girar no lugar, uma direção por vez (`drive 0 ±v` ou `drive ±v 0`), como uma cadeira de rodas é conduzida.
+
 Tração diferencial: `esquerda = y + x`, `direita = y - x`, reduzidas na mesma proporção se passarem de 100%. No app a curva é atenuada (×0,6) para facilitar o controle.
 
 ### Segurança
