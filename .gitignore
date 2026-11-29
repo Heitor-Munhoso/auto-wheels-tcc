@@ -1,0 +1,14 @@
+# Toolchain local (arduino-cli baixado em tools/)
+tools/
+
+# Build do Arduino
+build/
+*.bin
+*.elf
+
+# Vercel
+.vercel
+
+# Sistema
+.DS_Store
+Thumbs.db

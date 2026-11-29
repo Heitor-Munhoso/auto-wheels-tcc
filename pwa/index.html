@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 Bridge</title>
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --fg: #e2e8f0; --muted: #94a3b8;
+      --accent: #38bdf8; --ok: #22c55e; --tx: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    main { max-width: 720px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    #state { color: var(--muted); font-size: .9rem; }
+    body.connected #state { color: var(--ok); }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .stat small { display: block; color: var(--muted); font-size: .75rem; }
+    .stat span { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    body:not(.connected) .needs-conn { opacity: .4; pointer-events: none; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    label.switch { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+    input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+    form { display: flex; gap: 8px; }
+    input[type=text] { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid #334155; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; }
+    #log { height: 260px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: .8rem; background: var(--bg); border-radius: 8px; padding: 8px; }
+    .line.tx { color: var(--tx); }
+    .line.noise { color: var(--muted); opacity: .6; }
+    button.secondary { background: #334155; color: var(--fg); }
+    [hidden] { display: none !important; }
+    .line { white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>ESP32 Bridge</h1>
+      <div id="state">Desconectado</div>
+    </div>
+    <div class="row">
+      <button id="btn-ble">Conectar Bluetooth</button>
+      <button id="btn-usb">Conectar USB</button>
+      <button id="btn-disconnect" class="secondary" hidden>Desconectar</button>
+    </div>
+  </header>
+
+  <section class="card grid needs-conn">
+    <div class="stat"><small>Chip</small><span id="chip">—</span></div>
+    <div class="stat"><small>Firmware</small><span id="fw">—</span></div>
+    <div class="stat"><small>MAC</small><span id="mac">—</span></div>
+    <div class="stat"><small>Uptime</small><span id="uptime">—</span></div>
+    <div class="stat"><small>Heap livre</small><span id="heap">—</span></div>
+  </section>
+
+  <section class="card row needs-conn">
+    <label class="switch"><input type="checkbox" id="led"> LED (GPIO2)</label>
+    <button id="btn-ping">Ping</button>
+    <button id="btn-info">Info</button>
+  </section>
+
+  <section class="card needs-conn" style="display:grid;gap:8px">
+    <form id="cmd-form">
+      <input type="text" id="cmd" placeholder="comando (ex: help, status, telemetry off)" autocomplete="off">
+      <button type="submit">Enviar</button>
+    </form>
+    <div id="log"></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
