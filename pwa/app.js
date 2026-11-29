@@ -50,7 +50,7 @@ function handleMessage(line) {
       $('#uptime').textContent = `${msg.uptime}s`;
       $('#heap').textContent = `${(msg.heap / 1024).toFixed(1)} KB`;
       $('#led').checked = msg.led;
-      if (msg.motor !== undefined) onMotor({ speed: msg.motor, target: msg.motor });
+      if (msg.l !== undefined) onMotor({ l: msg.l, r: msg.r });
       break;
     case 'motor':
       onMotor(msg);

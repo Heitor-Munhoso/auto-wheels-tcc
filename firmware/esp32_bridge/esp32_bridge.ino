@@ -12,28 +12,31 @@
 // Comandos:
 //   ping                  -> {"type":"pong"}
 //   info                  -> {"type":"info", chip, mac, ...}
-//   status                -> {"type":"status", uptime, heap, led, ble}
+//   status                -> {"type":"status", uptime, heap, led, l, r, ble}
 //   led on|off|toggle     -> {"type":"led","on":bool}
 //   telemetry on|off      -> liga/desliga envio de status a cada 2s
-//   motor <-100..100>     -> velocidade alvo em % (negativo = ré). Precisa ser
-//                            reenviado a cada <500ms, senão o motor para
-//   stop                  -> para o motor
+//   drive <x> <y>         -> joystick, x = curva, y = frente/ré, em % (-100..100).
+//                            Precisa ser reenviado a cada <500ms, senão para
+//   motor <-100..100>     -> atalho para "drive 0 <v>" (as duas rodas iguais)
+//   stop                  -> para as duas rodas
 //   help                  -> lista de comandos
 //
-// Eventos do motor: {"type":"motor","target":t,"speed":s,"reason"?}
-//   enviados a 10 Hz enquanto o motor se move, e uma vez quando ele para
+// Eventos das rodas: {"type":"motor","l":ls,"r":rs,"lt":lt,"rt":rt,"reason"?}
+//   l/r = velocidade atual (com rampa), lt/rt = alvo. Enviados a 10 Hz
+//   enquanto alguma roda se move, e uma vez quando param
 
 #include <Arduino.h>
 #include <BLE.h>
 #include <esp_mac.h>
 #include "motor.h"
 
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.4.0"
 #define BLE_NAME "ESP32-Bridge"
 #define LED_PIN 2  // LED azul onboard da maioria dos DevKit ESP32
 
 static BLEStream bleSerial;
-static Motor motor;
+static Motor motorL(MOTOR_L_EN, MOTOR_L_A, MOTOR_L_B);
+static Motor motorR(MOTOR_R_EN, MOTOR_R_A, MOTOR_R_B);
 static unsigned long lastMotorEvt = 0;
 static bool motorWasMoving = false;
 static bool bleReady = false;
@@ -72,15 +75,28 @@ String statusJson() {
   return String("{\"type\":\"status\",\"uptime\":") + millis() / 1000 +
          ",\"heap\":" + ESP.getFreeHeap() +
          ",\"led\":" + (ledOn ? "true" : "false") +
-         ",\"motor\":" + motor.getSpeed() +
+         ",\"l\":" + motorL.getSpeed() + ",\"r\":" + motorR.getSpeed() +
          ",\"ble\":" + (bleReady && bleSerial.isConnected() ? "true" : "false") + "}";
 }
 
 void sendMotor(const char *reason = nullptr) {
-  String j = String("{\"type\":\"motor\",\"target\":") + motor.getTarget() + ",\"speed\":" + motor.getSpeed();
+  String j = String("{\"type\":\"motor\",\"l\":") + motorL.getSpeed() + ",\"r\":" + motorR.getSpeed() +
+             ",\"lt\":" + motorL.getTarget() + ",\"rt\":" + motorR.getTarget();
   if (reason) j += String(",\"reason\":\"") + reason + "\"";
   send(j + "}");
   lastMotorEvt = millis();
+}
+
+void drive(int x, int y) {
+  int l, r;
+  mixDrive(x, y, l, r);
+  motorL.setTarget(l);
+  motorR.setTarget(r);
+}
+
+void stopAll() {
+  motorL.stop();
+  motorR.stop();
 }
 
 void setLed(bool on) {
@@ -124,21 +140,30 @@ void handleCommand(String line) {
   } else if (cmd == "telemetry") {
     telemetry = (arg != "off");
     send(String("{\"type\":\"telemetry\",\"on\":") + (telemetry ? "true" : "false") + "}");
+  } else if (cmd == "drive") {
+    int sp2 = arg.indexOf(' ');
+    if (sp2 < 0) {
+      send("{\"type\":\"error\",\"msg\":\"uso: drive <x> <y>\"}");
+    } else {
+      drive(arg.substring(0, sp2).toInt(), arg.substring(sp2 + 1).toInt());
+    }
   } else if (cmd == "motor") {
     if (arg.isEmpty()) sendMotor();
-    else motor.setTarget(arg.toInt());
+    else drive(0, arg.toInt());
   } else if (cmd == "stop") {
-    motor.stop();
+    stopAll();
     sendMotor("stop");
   } else if (cmd == "help") {
-    send("{\"type\":\"help\",\"commands\":[\"ping\",\"info\",\"status\",\"led on|off|toggle\",\"telemetry on|off\",\"motor <-100..100>\",\"stop\"]}");
+    send("{\"type\":\"help\",\"commands\":[\"ping\",\"info\",\"status\",\"led on|off|toggle\",\"telemetry on|off\",\"drive <x> <y>\",\"motor <-100..100>\",\"stop\"]}");
   } else {
     send(String("{\"type\":\"error\",\"msg\":\"comando desconhecido: ") + cmd + "\"}");
   }
 }
 
 void setup() {
-  motor.begin();  // primeiro: garante motor desligado no boot
+  // Primeiro: garante os motores desligados no boot
+  motorL.begin();
+  motorR.begin();
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
@@ -146,7 +171,7 @@ void setup() {
 
   bleSerial.onConnect([](const BLEConnInfo &) { send("{\"type\":\"ble\",\"connected\":true}"); });
   bleSerial.onDisconnect([](const BLEConnInfo &, uint8_t) {
-    motor.stop();  // segurança: perdeu o controle remoto, para
+    stopAll();  // segurança: perdeu o controle remoto, para
     send("{\"type\":\"ble\",\"connected\":false}");
   });
   BTStatus st = bleSerial.begin(BLE_NAME);
@@ -162,8 +187,10 @@ void loop() {
   serialRx.feed(Serial, handleCommand);
   if (bleReady) bleRx.feed(bleSerial, handleCommand);
 
-  if (motor.update()) sendMotor("watchdog");
-  bool moving = motor.isMoving();
+  bool timedOut = motorL.update();
+  timedOut |= motorR.update();
+  if (timedOut) sendMotor("watchdog");
+  bool moving = motorL.isMoving() || motorR.isMoving();
   if ((moving && millis() - lastMotorEvt >= 100) || (motorWasMoving && !moving)) sendMotor();
   motorWasMoving = moving;
 

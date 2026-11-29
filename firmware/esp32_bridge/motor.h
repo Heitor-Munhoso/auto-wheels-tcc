@@ -1,8 +1,8 @@
 #pragma once
-// Controle de um motor DC via ponte H, com rampa e watchdog.
+// Controle de motor DC via ponte H, com rampa e watchdog.
 //
 // Velocidade em % de -100 (ré) a 100 (frente). O app precisa reenviar o
-// comando enquanto o botão estiver pressionado: sem comando novo por
+// comando enquanto o joystick estiver em uso: sem comando novo por
 // MOTOR_WATCHDOG_MS o motor desacelera até parar (cadeira não pode
 // continuar andando se o celular travar ou a conexão cair).
 
@@ -15,13 +15,16 @@
 #define DRIVER_DUAL_PWM 2
 #define MOTOR_DRIVER DRIVER_DIR_PWM
 
-// Mesma fiação nos dois modos:
-//   GPIO25 -> ENA (L298N)        | R_EN + L_EN (BTS7960)
-//   GPIO26 -> IN1 (L298N)        | RPWM (BTS7960)
-//   GPIO27 -> IN2 (L298N)        | LPWM (BTS7960)
-#define MOTOR_PIN_EN 25
-#define MOTOR_PIN_A 26
-#define MOTOR_PIN_B 27
+// Pinos (mesma fiação nos dois tipos de driver):
+//                 EN                   A                 B
+//   L298N:        ENA/ENB (PWM)        IN1/IN3           IN2/IN4
+//   BTS7960:      R_EN + L_EN          RPWM              LPWM
+#define MOTOR_L_EN 25
+#define MOTOR_L_A 26
+#define MOTOR_L_B 27
+#define MOTOR_R_EN 32
+#define MOTOR_R_A 33
+#define MOTOR_R_B 13
 
 #define MOTOR_PWM_FREQ 20000  // 20 kHz: fora da faixa audível
 #define MOTOR_PWM_BITS 10     // duty 0..1023
@@ -31,19 +34,21 @@
 
 class Motor {
 public:
+  Motor(uint8_t en, uint8_t a, uint8_t b) : pinEn(en), pinA(a), pinB(b) {}
+
   void begin() {
-    pinMode(MOTOR_PIN_A, OUTPUT);
-    pinMode(MOTOR_PIN_B, OUTPUT);
-    pinMode(MOTOR_PIN_EN, OUTPUT);
-    digitalWrite(MOTOR_PIN_A, LOW);
-    digitalWrite(MOTOR_PIN_B, LOW);
-    digitalWrite(MOTOR_PIN_EN, LOW);
+    pinMode(pinA, OUTPUT);
+    pinMode(pinB, OUTPUT);
+    pinMode(pinEn, OUTPUT);
+    digitalWrite(pinA, LOW);
+    digitalWrite(pinB, LOW);
+    digitalWrite(pinEn, LOW);
 #if MOTOR_DRIVER == DRIVER_DIR_PWM
-    ledcAttach(MOTOR_PIN_EN, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
+    ledcAttach(pinEn, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
 #else
-    ledcAttach(MOTOR_PIN_A, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
-    ledcAttach(MOTOR_PIN_B, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
-    digitalWrite(MOTOR_PIN_EN, HIGH);
+    ledcAttach(pinA, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
+    ledcAttach(pinB, MOTOR_PWM_FREQ, MOTOR_PWM_BITS);
+    digitalWrite(pinEn, HIGH);
 #endif
     apply(0);
     lastTick = millis();
@@ -83,6 +88,7 @@ public:
   bool isMoving() const { return target != 0 || speed != 0; }
 
 private:
+  uint8_t pinEn, pinA, pinB;
   int target = 0;
   float speed = 0;
   unsigned long lastCmd = 0, lastTick = 0;
@@ -91,12 +97,28 @@ private:
     uint32_t duty = (uint32_t)(fabsf(pct) * ((1 << MOTOR_PWM_BITS) - 1) / 100.0f);
 #if MOTOR_DRIVER == DRIVER_DIR_PWM
     // Parado: IN1 = IN2 = LOW (roda solta)
-    digitalWrite(MOTOR_PIN_A, pct > 0 ? HIGH : LOW);
-    digitalWrite(MOTOR_PIN_B, pct < 0 ? HIGH : LOW);
-    ledcWrite(MOTOR_PIN_EN, duty);
+    digitalWrite(pinA, pct > 0 ? HIGH : LOW);
+    digitalWrite(pinB, pct < 0 ? HIGH : LOW);
+    ledcWrite(pinEn, duty);
 #else
-    ledcWrite(MOTOR_PIN_A, pct > 0 ? duty : 0);
-    ledcWrite(MOTOR_PIN_B, pct < 0 ? duty : 0);
+    ledcWrite(pinA, pct > 0 ? duty : 0);
+    ledcWrite(pinB, pct < 0 ? duty : 0);
 #endif
   }
 };
+
+// Tração diferencial: joystick (x = curva, y = frente/ré) -> rodas L/R.
+// Se a soma passar de 100%, reduz as duas na mesma proporção para manter
+// o raio da curva.
+inline void mixDrive(int x, int y, int &left, int &right) {
+  x = constrain(x, -100, 100);
+  y = constrain(y, -100, 100);
+  int l = y + x, r = y - x;
+  int m = max(abs(l), abs(r));
+  if (m > 100) {
+    l = l * 100 / m;
+    r = r * 100 / m;
+  }
+  left = l;
+  right = r;
+}

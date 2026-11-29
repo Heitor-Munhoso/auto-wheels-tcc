@@ -36,25 +36,34 @@
     nav a.active { background: var(--bg); color: var(--fg); }
 
     /* Controle */
-    .gauge-head { display: flex; justify-content: space-between; align-items: baseline; }
-    #motor-speed { font-size: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    #motor-dir { color: var(--muted); }
-    .gauge { position: relative; height: 18px; background: var(--bg); border-radius: 9px; margin-top: 10px; overflow: hidden; }
-    .gauge::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--line); }
-    #gauge-bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--ok); transition: left .1s, width .1s; }
-    #gauge-bar.reverse { background: var(--rev); }
-    #gauge-target { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1px; background: var(--fg); opacity: .7; }
-    .gauge-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; margin-top: 4px; }
+    .drive-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    #drive-state { font-size: 1.3rem; font-weight: 700; }
+    .remote { --joy: min(calc(100vw - 190px), 280px); display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+    .wheel { display: grid; justify-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+    .wheel-track { position: relative; width: 30px; height: var(--joy); background: var(--bg); border-radius: 8px; overflow: hidden; }
+    .wheel-track::after { content: ''; position: absolute; left: 0; right: 0; bottom: 50%; height: 2px; background: var(--line); }
+    .wheel-bar { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; background: var(--ok); transition: bottom .1s, height .1s; }
+    .wheel-bar.reverse { background: var(--rev); }
+    .wheel-target { position: absolute; left: 0; right: 0; bottom: 50%; height: 3px; margin-bottom: -1px; background: var(--fg); opacity: .6; }
+    .wheel-value { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: center; }
+    #joy { position: relative; width: var(--joy); aspect-ratio: 1; justify-self: center; border-radius: 50%;
+      background: radial-gradient(circle, #233147 0%, var(--bg) 70%); border: 2px solid var(--line);
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+    #joy::before, #joy::after { content: ''; position: absolute; background: var(--line); opacity: .5; }
+    #joy::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
+    #joy::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+    #joy.active { border-color: var(--accent); cursor: grabbing; }
+    #joy-thumb { position: absolute; left: 50%; top: 50%; width: 36%; aspect-ratio: 1; transform: translate(-50%, -50%);
+      border-radius: 50%; background: var(--accent); box-shadow: 0 4px 16px #0008; z-index: 1; pointer-events: none; }
+    #joy.active #joy-thumb { background: #7dd3fc; }
+    #joy-readout { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 10px; font-variant-numeric: tabular-nums; }
     #motor-alert { background: #451a03; color: var(--tx); border-radius: 8px; padding: 10px; font-size: .9rem; }
     .speed-row { display: flex; align-items: center; gap: 12px; }
     .speed-row input { flex: 1; accent-color: var(--accent); height: 32px; }
-    #speed-value { min-width: 3.5ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .pad { display: grid; gap: 12px; }
-    .hold { padding: 28px 16px; font-size: 1.3rem; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; }
-    .hold[data-dir="-1"] { background: var(--rev); }
-    .hold.active { filter: brightness(1.3); transform: scale(.98); }
-    #btn-stop { background: var(--danger); color: #fff; padding: 20px; font-size: 1.2rem; }
+    #speed-value { min-width: 4ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #btn-stop { background: var(--danger); color: #fff; padding: 20px; font-size: 1.2rem; width: 100%; }
     .hint { color: var(--muted); font-size: .85rem; margin: 0; }
+    @media (hover: none) { .kbd-hint { display: none; } }
 
     /* Diagnóstico */
     label.switch { display: flex; gap: 8px; align-items: center; font-weight: 600; }
@@ -89,12 +98,24 @@
   <!-- Rota: controle do motor -->
   <div id="page-controle" class="page" style="display:grid;gap:12px">
     <section class="card needs-conn">
-      <div class="gauge-head">
-        <span id="motor-speed">0%</span>
-        <span id="motor-dir">Parado</span>
+      <div class="drive-head">
+        <span id="drive-state">Parado</span>
+        <span class="hint">Rodas</span>
       </div>
-      <div class="gauge"><div id="gauge-bar"></div><div id="gauge-target"></div></div>
-      <div class="gauge-scale"><span>Ré 100%</span><span>0</span><span>Frente 100%</span></div>
+      <div class="remote">
+        <div class="wheel" id="wheel-l">
+          <span>Esq.</span>
+          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target"></div></div>
+          <span class="wheel-value">0%</span>
+        </div>
+        <div id="joy" aria-label="Joystick"><div id="joy-thumb"></div></div>
+        <div class="wheel" id="wheel-r">
+          <span>Dir.</span>
+          <div class="wheel-track"><div class="wheel-bar"></div><div class="wheel-target"></div></div>
+          <span class="wheel-value">0%</span>
+        </div>
+      </div>
+      <div id="joy-readout">Arraste para mover</div>
     </section>
 
     <div id="motor-alert" hidden></div>
@@ -107,11 +128,9 @@
       </div>
     </section>
 
-    <section class="pad needs-conn">
-      <button class="hold" data-dir="1">▲ Frente</button>
-      <button class="hold" data-dir="-1">▼ Ré</button>
+    <section class="needs-conn" style="display:grid;gap:8px">
       <button id="btn-stop">PARAR</button>
-      <p class="hint">Mantenha pressionado para girar. Ao soltar, o motor para.</p>
+      <p class="hint">Solte o joystick para parar. <span class="kbd-hint">No PC: setas ou WASD para mover, espaço para parar.</span></p>
     </section>
   </div>
 
@@ -133,7 +152,7 @@
 
     <section class="card needs-conn" style="display:grid;gap:8px">
       <form id="cmd-form">
-        <input type="text" id="cmd" placeholder="comando (ex: help, status, motor 30)" autocomplete="off">
+        <input type="text" id="cmd" placeholder="comando (ex: help, drive 0 30, stop)" autocomplete="off">
         <button type="submit">Enviar</button>
       </form>
       <div id="log"></div>

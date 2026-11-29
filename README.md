@@ -19,30 +19,40 @@ O mesmo em todos os transportes:
 |---|---|
 | `ping` | `{"type":"pong"}` |
 | `info` | chip, revisão, cores, MHz, flash, MAC |
-| `status` | uptime, heap livre, LED, BLE conectado (também enviado sozinho a cada 2 s) |
+| `status` | uptime, heap livre, LED, rodas `l`/`r`, BLE conectado (também enviado sozinho a cada 2 s) |
 | `led on\|off\|toggle` | `{"type":"led","on":true}` |
 | `telemetry on\|off` | liga/desliga o status automático |
-| `motor <-100..100>` | velocidade alvo em % (negativo = ré); reenviar a cada <500 ms |
-| `stop` | para o motor |
+| `drive <x> <y>` | joystick em %: `x` = curva (+ direita), `y` = frente/ré; reenviar a cada <500 ms |
+| `motor <-100..100>` | atalho para `drive 0 <v>` (as duas rodas iguais) |
+| `stop` | para as duas rodas |
 | `help` | lista de comandos |
 
-Eventos do motor: `{"type":"motor","target":40,"speed":23}` a 10 Hz enquanto se move.
+Eventos das rodas: `{"type":"motor","l":23,"r":10,"lt":40,"rt":17}` a 10 Hz enquanto se movem (`l`/`r` = velocidade atual com rampa, `lt`/`rt` = alvo).
 
-### Segurança do motor
+Tração diferencial: `esquerda = y + x`, `direita = y - x`, reduzidas na mesma proporção se passarem de 100%. No app a curva é atenuada (×0,6) para facilitar o controle.
 
-- **Watchdog:** sem comando `motor` por 500 ms, o firmware para o motor (o app reenvia a cada 150 ms enquanto o botão está pressionado).
+### Segurança
+
+- **Watchdog:** sem comando por 500 ms, o firmware para as rodas (o app reenvia a cada 100 ms enquanto o joystick está em uso).
 - **Bluetooth caiu:** para imediatamente.
 - **Rampa:** acelera a 100 %/s e freia a 250 %/s, sem trancos.
-- **App:** botões de "homem-morto" (soltou, parou); trocar de aba ou de app manda `stop`.
+- **App:** joystick de "homem-morto" (soltou, parou); trocar de aba ou de app manda `stop`.
 
-### Ligação do motor (`firmware/esp32_bridge/motor.h`)
+### Ligação dos motores (`firmware/esp32_bridge/motor.h`)
 
 | ESP32 | L298N / TB6612 (`DRIVER_DIR_PWM`) | BTS7960 (`DRIVER_DUAL_PWM`) |
 |---|---|---|
+| **Roda esquerda** | | |
 | GPIO25 | ENA (PWM) | R_EN + L_EN |
 | GPIO26 | IN1 | RPWM |
 | GPIO27 | IN2 | LPWM |
+| **Roda direita** | | |
+| GPIO32 | ENB (PWM) | R_EN + L_EN |
+| GPIO33 | IN3 | RPWM |
+| GPIO13 | IN4 | LPWM |
 | GND | GND | GND |
+
+Com um motor só (escopo da apresentação), ligue-o como roda esquerda: ele responde ao joystick (frente, ré e curvas).
 
 O GND do ESP32 precisa estar ligado ao GND do driver/bateria.
 
