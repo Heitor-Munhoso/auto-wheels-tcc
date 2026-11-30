@@ -13,18 +13,18 @@
 // DUAL_PWM: BTS7960 / IBT-2                   RPWM/LPWM = PWM, EN = R_EN+L_EN
 #define DRIVER_DIR_PWM 1
 #define DRIVER_DUAL_PWM 2
-#define MOTOR_DRIVER DRIVER_DIR_PWM
+#define MOTOR_DRIVER DRIVER_DUAL_PWM  // a cadeira usa duas pontes BTS7960
 
-// Pinos (mesma fiação nos dois tipos de driver):
-//                 EN                   A                 B
-//   L298N:        ENA/ENB (PWM)        IN1/IN3           IN2/IN4
+// Pinos = fiação já montada na cadeira (mesma do código anterior com Bluepad32).
+//                 EN                   A (frente)        B (ré)
 //   BTS7960:      R_EN + L_EN          RPWM              LPWM
-#define MOTOR_L_EN 25
-#define MOTOR_L_A 26
-#define MOTOR_L_B 27
-#define MOTOR_R_EN 32
-#define MOTOR_R_A 33
-#define MOTOR_R_B 13
+//   L298N:        ENA/ENB (PWM)        IN1/IN3           IN2/IN4
+#define MOTOR_L_EN 14  // motor A (esquerdo)
+#define MOTOR_L_A 27
+#define MOTOR_L_B 26
+#define MOTOR_R_EN 32  // motor B (direito)
+#define MOTOR_R_A 25
+#define MOTOR_R_B 33
 
 #define MOTOR_PWM_FREQ 20000  // 20 kHz: fora da faixa audível
 #define MOTOR_PWM_BITS 10     // duty 0..1023

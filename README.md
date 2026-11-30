@@ -45,19 +45,21 @@ Tração diferencial: `esquerda = y + x`, `direita = y - x`, reduzidas na mesma 
 
 ### Ligação dos motores (`firmware/esp32_bridge/motor.h`)
 
-| ESP32 | L298N / TB6612 (`DRIVER_DIR_PWM`) | BTS7960 (`DRIVER_DUAL_PWM`) |
-|---|---|---|
-| **Roda esquerda** | | |
-| GPIO25 | ENA (PWM) | R_EN + L_EN |
-| GPIO26 | IN1 | RPWM |
-| GPIO27 | IN2 | LPWM |
-| **Roda direita** | | |
-| GPIO32 | ENB (PWM) | R_EN + L_EN |
-| GPIO33 | IN3 | RPWM |
-| GPIO13 | IN4 | LPWM |
-| GND | GND | GND |
+A cadeira usa **duas pontes BTS7960**, uma por motor, com `R_EN` e `L_EN` de cada ponte ligados juntos. Os pinos são os da fiação já montada pela equipe:
 
-Com um motor só (escopo da apresentação), ligue-o como roda esquerda: ele responde ao joystick (frente, ré e curvas).
+| ESP32 | Ponte BTS7960 | Função |
+|---|---|---|
+| **Motor A (esquerdo)** | | |
+| GPIO14 | R_EN + L_EN | habilita a ponte |
+| GPIO27 | RPWM | PWM para frente |
+| GPIO26 | LPWM | PWM para trás |
+| **Motor B (direito)** | | |
+| GPIO32 | R_EN + L_EN | habilita a ponte |
+| GPIO25 | RPWM | PWM para frente |
+| GPIO33 | LPWM | PWM para trás |
+| GND | GND | terra comum |
+
+Para usar um driver tipo L298N/TB6612 em vez disso, troque `MOTOR_DRIVER` para `DRIVER_DIR_PWM` no `motor.h` (EN vira o PWM, A/B viram IN1/IN2).
 
 O GND do ESP32 precisa estar ligado ao GND do driver/bateria.
 
